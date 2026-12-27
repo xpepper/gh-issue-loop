@@ -120,3 +120,19 @@ load helper
   [ "$status" -eq 1 ]
   [[ "$output" == *"git push origin --delete issue-7"* ]]
 }
+
+@test "a slow harness is reported as still running, with what it has done" {
+  export PROGRESS_INTERVAL=1
+  echo 'sleep 2.5; echo "# The plan"' >"$FAKE/plan.sh"
+  cat >"$FAKE/execute.sh" <<'SH'
+echo done >>greeting.txt; git commit -qam "feat: greet"; echo more >stray.txt
+sleep 2.5
+rm stray.txt; echo ready >.issue-loop/outcome
+SH
+  run answer $'y\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"still planning (0m0"*"commits: 0, uncommitted files: 0"* ]]
+  [[ "$output" == *"still implementing (0m0"*"commits: 1, uncommitted files: 1"* ]]
+  # Nothing is reported once the harness is done, such as at the approval prompt.
+  [[ "${output##*Approve this plan}" != *"still planning"* ]]
+}

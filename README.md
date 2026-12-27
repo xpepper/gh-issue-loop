@@ -35,6 +35,8 @@ Everything after `--` goes to the agent. `gh issue-loop --help` describes every 
 
 At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Skipping and quitting keep only the plan file.
 
+An agent can work for a long time without printing anything. Meanwhile, the tool reports every minute how long it has been running, how many commits it has made and how many files have uncommitted changes.
+
 ### Choose the model and reasoning effort
 
 The tool does not pick a model or an effort level, so each agent uses its own defaults. To choose them, pass the agent's options after `--`:
