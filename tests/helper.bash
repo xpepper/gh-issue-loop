@@ -38,6 +38,7 @@ git commit -qam "feat: greet"
 printf 'What changed.\n\nCloses #7\n' >.issue-loop/pr-body.md
 echo ready >.issue-loop/outcome
 SH
+  echo 'echo ready >.issue-loop/outcome' >"$FAKE/review.sh"
 }
 
 labels() { printf '%s\n' "$@" | jq -R '{name: .}' | jq -s . >"$FAKE/labels.json"; }
