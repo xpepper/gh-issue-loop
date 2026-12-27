@@ -76,10 +76,4 @@ Plans and worktrees are in `.issue-loop/`, which the tool adds to the clone's `.
 
 ## Development
 
-```bash
-shellcheck gh-issue-loop tests/fakes/*
-bats tests
-BASH_UNDER_TEST=/bin/bash bats tests   # Bash 3.2 on macOS
-```
-
-The tests need `python3`, and use a fake `gh` and fake agents. To add an agent, edit the "Harnesses" section of `gh-issue-loop`. [GLOSSARY.md](GLOSSARY.md) defines the terms that the code uses.
+You need `shellcheck`, `bats` and `python3`. [AGENTS.md](AGENTS.md) has the checks to run before a pull request, and the rules for changing the code, the tests and the prompts.
