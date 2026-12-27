@@ -74,3 +74,5 @@ load helper
   [ ! -s "$FAKE/writes.log" ]
   [ ! -e "$FAKE/copilot-plan.args" ]
 }
+
+@test "fails on purpose" { false; }
