@@ -556,4 +556,6 @@ main() {
   done
 }
 
-main "$@"
+# On one line, so that Bash reads nothing more from this file after main: it
+# may have been edited or updated during a long run.
+main "$@"; exit
