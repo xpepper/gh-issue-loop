@@ -223,14 +223,50 @@ explain_recovery() {
   } >&2
 }
 
+# shellcheck disable=SC2329 # called by the trap in main
 on_exit() {
   local status=$?
   trap - EXIT INT TERM
+  stop_progress
   case "$STAGE" in
     planning) discard_worktree ;;
     executing) explain_recovery ;;
   esac
   exit "$status"
+}
+
+# --- Progress ----------------------------------------------------------------
+# Most harnesses print nothing until they finish, so say now and then that one
+# is still running, and what it has changed.
+
+PROGRESS_INTERVAL="${PROGRESS_INTERVAL:-60}" # seconds; the tests shorten it
+REPORTER=""
+
+start_progress() {
+  report_progress "$1" &
+  REPORTER=$!
+}
+
+stop_progress() {
+  [ -n "$REPORTER" ] || return 0
+  kill "$REPORTER" 2>/dev/null || true
+  wait "$REPORTER" 2>/dev/null || true
+  REPORTER=""
+}
+
+report_progress() {
+  local start=$SECONDS next=$PROGRESS_INTERVAL elapsed changed commits
+  # Ends by itself if the main process is killed.
+  while sleep 1 >/dev/null 2>&1 && kill -0 $$ 2>/dev/null; do
+    elapsed=$((SECONDS - start))
+    [ "$elapsed" -ge "$next" ] || continue
+    next=$((elapsed + PROGRESS_INTERVAL))
+    # Without the optional lock, this cannot make a commit by the harness fail.
+    changed="$(git --no-optional-locks -C "$WORKTREE" status --porcelain | wc -l | tr -d ' ')" || continue
+    commits="$(git -C "$WORKTREE" rev-list --count "$BASE_SHA..HEAD")" || continue
+    log "$(printf 'still %s (%dm%02ds), commits: %s, uncommitted files: %s' \
+      "$1" $((elapsed / 60)) $((elapsed % 60)) "$commits" "$changed")"
+  done
 }
 
 # --- Plan --------------------------------------------------------------------
@@ -275,8 +311,10 @@ clean_plan() {
 
 write_plan() {
   log "planning with $HARNESS..."
+  start_progress planning
   (cd "$WORKTREE" && run_plan "$(plan_prompt)") </dev/null >"$PLAN_FILE.raw" ||
     die "$HARNESS failed while planning"
+  stop_progress
   clean_plan <"$PLAN_FILE.raw" >"$PLAN_FILE"
   rm -f "$PLAN_FILE.raw"
   has_plan || die "$HARNESS returned an empty plan"
@@ -379,9 +417,11 @@ PROMPT
 
 execute_plan() {
   log "implementing with $HARNESS..."
+  start_progress implementing
   mkdir -p "$WORKTREE/.issue-loop"
   (cd "$WORKTREE" && run_execute "$(execute_prompt)") </dev/null >&2 ||
     die "$HARNESS failed while implementing"
+  stop_progress
 }
 
 # Stops unless the harness says that the work is ready, and Git agrees that
