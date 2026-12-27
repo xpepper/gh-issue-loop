@@ -35,6 +35,24 @@ Everything after `--` goes to the agent. `gh issue-loop --help` describes every 
 
 At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Skipping and quitting keep only the plan file.
 
+### Choose the model
+
+The tool does not pick a model, so each agent uses its own default. To choose one, pass `--model` after `--`:
+
+```bash
+gh issue-loop -- --model claude-sonnet-5-6                          # Claude Code
+gh issue-loop --harness copilot -- --model claude-sonnet-5.6        # Copilot CLI
+gh issue-loop --harness agy -- --model claude-sonnet-5-5-high       # Antigravity
+```
+
+The same model writes the plan and implements it.
+
+Each agent has its own spelling and its own list of models:
+
+- **Claude Code** also accepts `opus`, `sonnet` and other aliases, which mean the latest model of that name.
+- **Copilot CLI** lists models in `copilot help config`, although the list can lag behind what `--model` accepts. The `/model` command in a session also lets you choose one.
+- **Antigravity** lists models with `agy models`. The names can include the effort level, as in `-high`.
+
 ## What the agent is trusted with
 
 - **Permissions:** the agent implements the plan without asking for permission. The worktree protects your checkout, but it is not a sandbox: the agent can reach whatever your user account can.
