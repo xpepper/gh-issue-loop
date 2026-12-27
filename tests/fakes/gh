@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Stand-in for gh. State lives in $FAKE: issues.json, labels.json, prs.json,
+# comments.json. Every call that would change GitHub is logged to writes.log.
+# shellcheck disable=SC2016 # the single-quoted $ are jq variables
+set -euo pipefail
+
+value_of() { # the value that follows option $1 in the remaining arguments
+  local want="$1"
+  shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "$want" ]; then printf '%s' "$2"; return; fi
+    shift
+  done
+}
+update() { jq "${@:2}" "$FAKE/$1" >"$FAKE/tmp" && mv "$FAKE/tmp" "$FAKE/$1"; }
+wrote() { printf '%s\n' "$*" >>"$FAKE/writes.log"; }
+
+case "$1 $2" in
+  "repo view") echo '{"defaultBranchRef":{"name":"main"}}' ;;
+  "label list") cat "$FAKE/labels.json" ;;
+  "label create") wrote "$@"; update labels.json --arg n "$3" '. + [{name: $n}]' ;;
+  "issue list")
+    jq --arg l "$(value_of --label "$@")" 'map(select(any(.labels[]; .name == $l)))' "$FAKE/issues.json" ;;
+  "issue view") cat "$FAKE/comments.json" ;;
+  "issue edit")
+    wrote "$@"
+    label="$(value_of --add-label "$@")"
+    jq -e --arg l "$label" 'any(.[]; .name == $l)' "$FAKE/labels.json" >/dev/null || { echo "'$label' not found" >&2; exit 1; }
+    update issues.json --argjson n "$3" --arg l "$label" 'map(if .number == $n then .labels += [{name: $l}] else . end)' ;;
+  "issue comment")
+    wrote "issue comment $3"
+    cp "$(value_of --body-file "$@")" "$FAKE/posted-comment.md" ;;
+  "pr list") cat "$FAKE/prs.json" ;;
+  "pr create")
+    wrote "pr create $(value_of --title "$@")"
+    case " $* " in *" --draft "*) draft=true ;; *) draft=false ;; esac
+    jq -n --rawfile b "$(value_of --body-file "$@")" --argjson d "$draft" \
+      '[{number: 900, url: "https://example.invalid/pull/900", isDraft: $d, isCrossRepository: false, body: $b}]' >"$FAKE/prs.json"
+    echo "https://example.invalid/pull/900" ;;
+  "pr edit") wrote "pr edit $3"; update prs.json --rawfile b "$(value_of --body-file "$@")" '.[0].body = $b' ;;
+  "pr ready") wrote "$@"; update prs.json '.[0].isDraft = true' ;;
+  *) echo "fake gh: unexpected call: $*" >&2; exit 64 ;;
+esac

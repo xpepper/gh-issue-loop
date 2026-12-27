@@ -1,0 +1,48 @@
+# Shared set-up: a throwaway clone with a local remote, and fake gh and harnesses.
+
+TOOL="$BATS_TEST_DIRNAME/../gh-issue-loop"
+
+setup() {
+  export FAKE="$BATS_TEST_TMPDIR/fake"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export GIT_CONFIG_NOSYSTEM=1
+  mkdir -p "$FAKE/bin" "$HOME"
+  cp "$BATS_TEST_DIRNAME"/fakes/* "$FAKE/bin/"
+  local harness
+  for harness in claude copilot agy; do
+    [ ! -e "$FAKE/bin/harness" ] || cp "$FAKE/bin/harness" "$FAKE/bin/$harness"
+  done
+  export PATH="$FAKE/bin:$PATH"
+  unset HARNESS VISUAL EDITOR
+
+  git config --global user.name tester
+  git config --global user.email tester@example.invalid
+  git config --global init.defaultBranch main
+  git init -q --bare "$BATS_TEST_TMPDIR/origin.git"
+  git clone -q "$BATS_TEST_TMPDIR/origin.git" "$BATS_TEST_TMPDIR/clone" 2>/dev/null
+  cd "$BATS_TEST_TMPDIR/clone" || return 1
+  echo hello >greeting.txt
+  git add . && git commit -qm init && git push -q origin main
+  CLONE="$(pwd -P)"
+
+  labels ready-for-agent ready in-progress blocked
+  echo '{"comments":[]}' >"$FAKE/comments.json"
+  echo '[]' >"$FAKE/prs.json"
+  : >"$FAKE/writes.log"
+  issues "$(issue 7)"
+}
+
+labels() { printf '%s\n' "$@" | jq -R '{name: .}' | jq -s . >"$FAKE/labels.json"; }
+issues() { printf '%s\n' "$@" | jq -s . >"$FAKE/issues.json"; }
+
+# issue <number> [jq filter that changes the default issue]
+issue() {
+  jq -nc --argjson n "$1" '{
+    number: $n, title: "Issue \($n)", body: "Body \($n)", url: "https://example.invalid/issues/\($n)",
+    createdAt: "2026-01-\(if $n < 10 then "0" else "" end)\($n)T00:00:00Z",
+    labels: [{name: "ready-for-agent"}], blockedBy: {nodes: [], totalCount: 0},
+    closedByPullRequestsReferences: []} | '"${2:-.}"
+}
+
+# Runs the tool under the Bash being tested.
+tool() { "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"; }

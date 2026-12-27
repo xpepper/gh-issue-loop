@@ -1,0 +1,62 @@
+load helper
+
+@test "--help explains the options and needs no repository" {
+  cd /
+  run tool --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--harness <name>"* && "$output" == *"--dry-run"* ]]
+}
+
+@test "an unknown option, a missing value and an unknown harness are errors" {
+  run tool --nope
+  [ "$status" -eq 1 ]; [[ "$output" == *"unknown option: --nope"* ]]
+  run tool --label
+  [ "$status" -eq 1 ]; [[ "$output" == *"--label needs a value"* ]]
+  HARNESS=other run tool --dry-run
+  [ "$status" -eq 1 ]; [[ "$output" == *"unknown harness: other"* ]]
+}
+
+@test "a missing dependency is named" {
+  mkdir "$FAKE/few"
+  local t
+  for t in bash git gh; do ln -s "$(command -v "$t")" "$FAKE/few/$t"; done
+  local shell; shell="$(command -v "${BASH_UNDER_TEST:-bash}")"
+  PATH="$FAKE/few" run "$shell" "$TOOL" --dry-run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"jq is not installed"* ]]
+}
+
+@test "the oldest issue is picked, whatever order GitHub returns" {
+  issues "$(issue 9)" "$(issue 3)" "$(issue 5)"
+  run tool --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #3: Issue 3"* ]]
+}
+
+@test "in-progress, blocked, open blocker and linked PR rule an issue out" {
+  issues \
+    "$(issue 1 '.labels += [{name: "in-progress"}]')" \
+    "$(issue 2 '.labels += [{name: "Blocked"}]')" \
+    "$(issue 3 '.blockedBy.nodes = [{number: 1, state: "OPEN"}]')" \
+    "$(issue 4 '.closedByPullRequestsReferences = [{number: 50}]')" \
+    "$(issue 5 '.blockedBy = {nodes: [{number: 1, state: "CLOSED"}], totalCount: 1}')"
+  run tool --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #5:"* ]]
+}
+
+@test "no eligible issue exits cleanly" {
+  issues "$(issue 1 '.labels += [{name: "blocked"}]')"
+  run tool
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"no eligible issues"* ]]
+}
+
+@test "--label chooses another label, and a label the repository lacks is an error" {
+  issues "$(issue 1)" "$(issue 2 '.labels = [{name: "ready"}]')"
+  run tool --dry-run --label ready
+  [[ "$output" == *"issue #2:"* ]]
+  run tool --dry-run --label nope
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'no label "nope"'* ]]
+}

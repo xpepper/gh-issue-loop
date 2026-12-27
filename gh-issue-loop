@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# Works through a repository's ready GitHub issues, one at a time.
+# Run with --help for usage. Must keep working on Bash 3.2, which macOS ships.
+set -euo pipefail
+
+usage() {
+  cat <<'HELP'
+Usage: gh issue-loop [options] [-- harness-options...]
+
+Takes the oldest ready issue of the repository you are in, has a coding agent
+plan it, waits for you to approve the plan, then has the agent implement it in
+a separate worktree and open a draft pull request. Then takes the next issue.
+
+Options:
+  --harness <name>  claude, copilot or agy (default: $HARNESS, or claude)
+  --label <name>    label that marks an issue as ready (default: ready-for-agent)
+  --once            handle a single issue, then exit
+  --dry-run         show the next issue and the commands, and change nothing
+  -h, --help        show this help
+
+Everything after -- goes to the harness, both to plan and to implement:
+  gh issue-loop --harness copilot -- --experimental --yolo
+
+An issue is skipped if it is labelled in-progress or blocked, if an open issue
+blocks it, or if a pull request that closes it is already linked.
+
+At the approval prompt: y approves, e opens the plan in $VISUAL or $EDITOR,
+s skips the issue for this run, q quits.
+
+The harness runs without asking for permission while it implements a plan. The
+worktree keeps your checkout clean, but it is not a sandbox.
+
+Plans and worktrees are kept in .issue-loop/, which Git is told to ignore.
+HELP
+}
+
+log() { printf 'issue-loop: %s\n' "$*" >&2; }
+die() { log "error: $*"; exit 1; }
+
+# --- Settings ----------------------------------------------------------------
+
+HARNESS="${HARNESS:-claude}"
+LABEL="ready-for-agent"
+ONCE=false
+DRY_RUN=false
+HARNESS_OPTIONS=()
+
+parse_args() {
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --harness | --label)
+        [ -n "${2:-}" ] || die "$1 needs a value"
+        if [ "$1" = --harness ]; then HARNESS="$2"; else LABEL="$2"; fi
+        shift 2
+        ;;
+      --once) ONCE=true; shift ;;
+      --dry-run) DRY_RUN=true; shift ;;
+      -h | --help) usage; exit 0 ;;
+      --) shift; HARNESS_OPTIONS=("$@"); break ;;
+      *) die "unknown option: $1 (see --help)" ;;
+    esac
+  done
+}
+
+# Runs a command, or only prints it during --dry-run.
+run() {
+  if $DRY_RUN; then
+    printf '  '
+    printf '%q ' "$@"
+    printf '\n'
+  else
+    "$@"
+  fi
+}
+
+# --- Harnesses ---------------------------------------------------------------
+# To add a harness, name it here and add a case to each of the two functions.
+
+SUPPORTED_HARNESSES="claude copilot agy"
+
+# Prints a plan for the prompt $1. Plan mode comes last, so that it wins over
+# the user's options.
+run_plan() {
+  set -- "$1" ${HARNESS_OPTIONS[@]+"${HARNESS_OPTIONS[@]}"}
+  local prompt="$1"
+  shift
+  case "$HARNESS" in
+    claude) run claude -p "$@" --permission-mode plan -- "$prompt" ;;
+    copilot) run copilot "$@" -s --plan -p "$prompt" ;;
+    agy) run agy "$@" --mode plan -p "$prompt" ;;
+  esac
+}
+
+# Carries out the prompt $1. The user's options come last, so that they win
+# over the default permissions.
+run_execute() {
+  set -- "$1" ${HARNESS_OPTIONS[@]+"${HARNESS_OPTIONS[@]}"}
+  local prompt="$1"
+  shift
+  case "$HARNESS" in
+    claude) run claude -p --permission-mode auto "$@" -- "$prompt" ;;
+    copilot) run copilot --allow-all-tools "$@" -s -p "$prompt" ;;
+    agy) run agy --mode auto "$@" -p "$prompt" ;;
+  esac
+}
+
+# --- Startup checks ----------------------------------------------------------
+
+check_environment() {
+  case " $SUPPORTED_HARNESSES " in
+    *" $HARNESS "*) ;;
+    *) die "unknown harness: $HARNESS (choose from: $SUPPORTED_HARNESSES)" ;;
+  esac
+  local tool
+  for tool in gh jq git "$HARNESS"; do
+    command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed or not on PATH"
+  done
+  ROOT="$(git rev-parse --show-toplevel)" || die "run this inside a clone of the repository"
+  cd "$ROOT"
+  has_label "$LABEL" || die "this repository has no label \"$LABEL\" (choose one with --label)"
+}
+
+has_label() {
+  gh label list --limit 1000 --json name |
+    jq -e --arg name "$1" 'any(.[]; (.name | ascii_downcase) == ($name | ascii_downcase))' >/dev/null
+}
+
+# --- Issue selection ---------------------------------------------------------
+
+SEEN="[]" # numbers of the issues already offered in this run
+
+# Prints the oldest eligible issue as JSON, or nothing.
+next_issue() {
+  gh issue list --state open --label "$LABEL" --limit 1000 \
+    --json number,title,body,url,createdAt,labels,blockedBy,closedByPullRequestsReferences |
+    jq -c --argjson seen "$SEEN" '
+      map(select(
+        (.number as $n | $seen | index($n) | not)
+        and (any(.labels[].name | ascii_downcase; . == "in-progress" or . == "blocked") | not)
+        and (any(.blockedBy.nodes[]; .state == "OPEN") | not)
+        and (.closedByPullRequestsReferences | length == 0)
+      ))
+      | sort_by(.createdAt, .number) | first // empty'
+}
+
+# --- One issue ---------------------------------------------------------------
+
+process_issue() {
+  NUMBER="$(jq -r .number <<<"$1")"
+  TITLE="$(jq -r .title <<<"$1")"
+  SEEN="$(jq -c --argjson n "$NUMBER" '. + [$n]' <<<"$SEEN")"
+  log "issue #$NUMBER: $TITLE"
+}
+
+main() {
+  parse_args "$@"
+  check_environment
+
+  local issue
+  while true; do
+    issue="$(next_issue)"
+    if [ -z "$issue" ]; then
+      log "no eligible issues labelled \"$LABEL\""
+      return
+    fi
+    process_issue "$issue"
+    if $ONCE || $DRY_RUN; then return; fi
+  done
+}
+
+main "$@"
