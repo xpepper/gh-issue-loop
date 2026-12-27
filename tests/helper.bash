@@ -30,6 +30,9 @@ setup() {
   echo '[]' >"$FAKE/prs.json"
   : >"$FAKE/writes.log"
   issues "$(issue 7)"
+  # shellcheck disable=SC2016
+  echo 'echo "# The plan"; echo "Change [it](file://$PWD/greeting.txt#L1) and $PWD/other.txt, see $HOME/notes"' >"$FAKE/plan.sh"
+  echo 'echo "unexpected execution" >&2; exit 1' >"$FAKE/execute.sh"
 }
 
 labels() { printf '%s\n' "$@" | jq -R '{name: .}' | jq -s . >"$FAKE/labels.json"; }
@@ -46,3 +49,16 @@ issue() {
 
 # Runs the tool under the Bash being tested.
 tool() { "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"; }
+
+# answer <keys> [arguments]: runs the tool at a terminal and types the keys.
+answer() {
+  local keys="$1"
+  shift
+  python3 "$BATS_TEST_DIRNAME/with_tty.py" "$keys" "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"
+}
+
+assert_nothing_left() {
+  [ -z "$(git -C "$CLONE" status --porcelain)" ]
+  [ -z "$(git -C "$CLONE" branch --list 'issue-*')" ]
+  [ "$(git -C "$CLONE" worktree list | wc -l)" -eq 1 ]
+}

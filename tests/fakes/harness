@@ -1,2 +1,12 @@
 #!/usr/bin/env bash
-exit 0
+# Stand-in for every harness. Logs its arguments, then runs plan.sh or
+# execute.sh from $FAKE, depending on the mode that it was started in.
+set -euo pipefail
+name="$(basename "$0")"
+case " $* " in
+  *" --permission-mode plan "* | *" --plan "* | *" --mode plan "*) phase=plan ;;
+  *) phase=execute ;;
+esac
+printf '%s\n' "$@" >"$FAKE/$name-$phase.args"
+# shellcheck disable=SC1090
+source "$FAKE/$phase.sh"
