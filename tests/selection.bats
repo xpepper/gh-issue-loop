@@ -47,7 +47,7 @@ load helper
 
 @test "no eligible issue exits cleanly" {
   issues "$(issue 1 '.labels += [{name: "blocked"}]')"
-  run tool
+  run answer ''
   [ "$status" -eq 0 ]
   [[ "$output" == *"no eligible issues"* ]]
 }
@@ -59,4 +59,15 @@ load helper
   run tool --dry-run --label nope
   [ "$status" -eq 1 ]
   [[ "$output" == *'no label "nope"'* ]]
+}
+
+@test "--dry-run prints the commands and changes nothing" {
+  local before; before="$(git for-each-ref; cat .git/info/exclude; ls -A)"
+  run tool --dry-run --harness copilot -- --experimental --yolo
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"git worktree add -q --no-track -b issue-7 $CLONE/.issue-loop/worktrees/issue-7 origin/main"* ]]
+  [[ "$output" == *"copilot --experimental --yolo -s --plan -p PLAN_PROMPT"* ]]
+  [ "$before" = "$(git for-each-ref; cat .git/info/exclude; ls -A)" ]
+  [ ! -s "$FAKE/writes.log" ]
+  [ ! -e "$FAKE/copilot-plan.args" ]
 }
