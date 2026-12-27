@@ -63,7 +63,7 @@ pr create Issue 7" ]
 }
 
 @test "a PR that the harness opened is kept, and only completed" {
-  cat >>"$FAKE/execute.sh" <<'SH'
+  cat >>"$FAKE/review.sh" <<'SH'
 git push -q origin issue-7
 echo '[{"number":55,"url":"https://example.invalid/pull/55","isDraft":false,"isCrossRepository":false,"body":"Mentions #77"}]' >"$FAKE/prs.json"
 SH
@@ -133,4 +133,55 @@ SH
   run answer $'y\n'
   eval "$(grep -E '^  git (worktree|branch)' <<<"$output")"
   assert_nothing_left
+}
+
+# --- Review ---
+
+@test "a fresh session reviews the change, with the same options" {
+  run answer $'y\n' --harness copilot -- --yolo
+  [ "$status" -eq 0 ]
+  local prompt; prompt="$(cat "$FAKE/copilot-review.args")"
+  [[ "$(tr '\n' ' ' <<<"$prompt")" == "--allow-all-tools --yolo -s -p Review the change "* ]]
+  [[ "$prompt" == *"git diff $(git rev-parse origin/main)..HEAD"* ]]
+  [[ "$prompt" == *"# Issue #7: Issue 7"* && "$prompt" == *"# The plan"* ]]
+}
+
+@test "what the review commits and writes reaches the PR" {
+  cat >"$FAKE/review.sh" <<'SH'
+[ "$(tail -1 greeting.txt)" = done ] || exit 9
+echo fixed >>greeting.txt; git commit -qam "fix: review finding"
+echo "Reviewed. Closes #7" >.issue-loop/pr-body.md
+echo ready >.issue-loop/outcome
+SH
+  run answer $'y\n'
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$BATS_TEST_TMPDIR/origin.git" log --format=%s -2 issue-7)" = $'fix: review finding\nfeat: greet' ]
+  [ "$(pr_field body)" = "Reviewed. Closes #7" ]
+}
+
+@test "a review that says not ready stops the loop without a PR" {
+  echo 'printf "not ready\nIt breaks on empty input.\n" >.issue-loop/outcome' >"$FAKE/review.sh"
+  run answer $'y\n'
+  assert_stopped_with "the work is not ready"
+  [[ "$output" == *"It breaks on empty input."* ]]
+  [ -z "$(git -C "$BATS_TEST_TMPDIR/origin.git" branch --list issue-7)" ]
+}
+
+@test "the author's ready does not count for a review that records nothing" {
+  echo ':' >"$FAKE/review.sh"
+  run answer $'y\n'
+  assert_stopped_with "did not record an outcome"
+}
+
+@test "a review that fails stops the loop" {
+  echo 'echo ready >.issue-loop/outcome; exit 5' >"$FAKE/review.sh"
+  run answer $'y\n'
+  assert_stopped_with "failed while reviewing"
+}
+
+@test "work that is not ready is not reviewed" {
+  echo 'echo "not ready" >.issue-loop/outcome' >>"$FAKE/execute.sh"
+  run answer $'y\n'
+  assert_stopped_with "the work is not ready"
+  [ ! -e "$FAKE/claude-review.args" ]
 }

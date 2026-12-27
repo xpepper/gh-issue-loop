@@ -68,7 +68,7 @@ load helper
   [[ "$output" == *"git worktree add -q --no-track -b issue-7 $CLONE/.issue-loop/worktrees/issue-7 origin/main"* ]]
   [[ "$output" == *"copilot --experimental --yolo -s --plan -p PLAN_PROMPT"* ]]
   [[ "$output" == *"gh issue edit 7 --add-label in-progress"* ]]
-  [[ "$output" == *"copilot --allow-all-tools --experimental --yolo -s -p EXECUTE_PROMPT"* ]]
+  [[ "$output" == *"copilot --allow-all-tools --experimental --yolo -s -p EXECUTE_PROMPT"*"copilot --allow-all-tools --experimental --yolo -s -p REVIEW_PROMPT"* ]]
   [[ "$output" == *"gh pr create --draft --base main --head issue-7 --title Issue\\ 7"* ]]
   [ "$before" = "$(git for-each-ref; cat .git/info/exclude; ls -A)" ]
   [ ! -s "$FAKE/writes.log" ]
