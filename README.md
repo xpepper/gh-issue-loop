@@ -35,23 +35,28 @@ Everything after `--` goes to the agent. `gh issue-loop --help` describes every 
 
 At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Skipping and quitting keep only the plan file.
 
-### Choose the model
+### Choose the model and reasoning effort
 
-The tool does not pick a model, so each agent uses its own default. To choose one, pass `--model` after `--`:
+The tool does not pick a model or an effort level, so each agent uses its own defaults. To choose them, pass the agent's options after `--`:
 
 ```bash
-gh issue-loop -- --model claude-sonnet-5-6                          # Claude Code
-gh issue-loop --harness copilot -- --model claude-sonnet-5.6        # Copilot CLI
-gh issue-loop --harness agy -- --model claude-sonnet-5-5-high       # Antigravity
+# Claude Code
+gh issue-loop -- --model claude-sonnet-5-6 --effort high
+
+# Copilot CLI
+gh issue-loop --harness copilot -- --model claude-sonnet-5.6 --reasoning-effort high
+
+# Antigravity
+gh issue-loop --harness agy -- --model gemini-4-neon --effort high
 ```
 
-The same model writes the plan and implements it.
+The same model and effort are used to write the plan and to implement it.
 
 Each agent has its own spelling and its own list of models:
 
-- **Claude Code** also accepts `opus`, `sonnet` and other aliases, which mean the latest model of that name.
-- **Copilot CLI** lists models in `copilot help config`, although the list can lag behind what `--model` accepts. The `/model` command in a session also lets you choose one.
-- **Antigravity** lists models with `agy models`. The names can include the effort level, as in `-high`.
+- **Claude Code** also accepts `opus`, `sonnet` and other aliases, which mean the latest model of that name. `claude --help` lists the effort levels.
+- **Copilot CLI** lists models in `copilot help config`, although the list can lag behind what `--model` accepts. The effort levels that work depend on the model.
+- **Antigravity** lists models with `agy models`. The names there include the effort level, as in `gemini-4-neon-high`. Use either that name or `--effort`: if the two disagree, `agy` stops with an error.
 
 ## What the agent is trusted with
 
