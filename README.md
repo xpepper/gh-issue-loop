@@ -58,7 +58,7 @@ The same model and effort are used to write the plan, to implement it and to rev
 Each agent has its own spelling and its own list of models:
 
 - **Claude Code** also accepts `opus`, `sonnet` and other aliases, which mean the latest model of that name. `claude --help` lists the effort levels.
-- **Copilot CLI** lists models in `copilot help config`, although the list can lag behind what `--model` accepts. The effort levels that work depend on the model.
+- **Copilot CLI** lists models in `copilot help config`, although the list can lag behind what `--model` accepts. The effort levels that work depend on the model. Some models also offer a longer context window: add `--context long_context` to use it.
 - **Antigravity** lists models with `agy models`. The names there include the effort level, as in `gemini-4-neon-high`. Use either that name or `--effort`: if the two disagree, `agy` stops with an error.
 
 ## What the agent is trusted with
