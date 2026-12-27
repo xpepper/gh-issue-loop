@@ -32,7 +32,12 @@ setup() {
   issues "$(issue 7)"
   # shellcheck disable=SC2016
   echo 'echo "# The plan"; echo "Change [it](file://$PWD/greeting.txt#L1) and $PWD/other.txt, see $HOME/notes"' >"$FAKE/plan.sh"
-  echo 'echo "unexpected execution" >&2; exit 1' >"$FAKE/execute.sh"
+  cat >"$FAKE/execute.sh" <<'SH'
+echo done >>greeting.txt
+git commit -qam "feat: greet"
+printf 'What changed.\n\nCloses #7\n' >.issue-loop/pr-body.md
+echo ready >.issue-loop/outcome
+SH
 }
 
 labels() { printf '%s\n' "$@" | jq -R '{name: .}' | jq -s . >"$FAKE/labels.json"; }
