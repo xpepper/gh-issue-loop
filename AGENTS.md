@@ -26,7 +26,7 @@ The script must run on Bash 3.2, which rejects or misreads some code that newer 
 
 ## Where things belong
 
-- Everything specific to one harness stays in `run_plan` and `run_execute`. A new harness also needs its name in `SUPPORTED_HARNESSES` and in the `setup` function of `tests/helper.bash`.
+- Everything specific to one harness stays in `run_plan` and `run_execute`. A new harness also needs its name in `SUPPORTED_HARNESSES`, in the help text, in the README, and in the `setup` function of `tests/helper.bash`.
 - Only `await_approval` knows how a plan is approved. The rest of the script sees only `DECISION`.
 
 ## Safety rules
