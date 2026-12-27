@@ -17,6 +17,8 @@ bats tests
 BASH_UNDER_TEST=/bin/bash bats tests
 ```
 
+CI (`.github/workflows/ci.yml`) runs these checks on Ubuntu and macOS for every pull request.
+
 ## Bash 3.2
 
 The script must run on Bash 3.2, which rejects or misreads some code that newer versions accept:
