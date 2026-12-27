@@ -31,3 +31,7 @@ _Avoid_: Review, confirmation, checkpoint
 **Issue Worktree**:
 The separate checkout in which one issue is planned and implemented.
 _Avoid_: Sandbox, workspace
+
+**Outcome**:
+The **Harness**'s own statement, after carrying out a **Plan**, that the work is ready for a person to review or that it is not.
+_Avoid_: Result, status, verdict
