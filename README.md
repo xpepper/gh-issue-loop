@@ -8,7 +8,8 @@ For each issue, oldest first, the tool:
 2. has the agent write a plan, in read-only mode;
 3. shows you the plan and waits;
 4. once you approve, labels the issue `in-progress`, posts the plan on it, and has the agent implement it;
-5. makes sure that a draft pull request with `Closes #<number>` is open, then takes the next issue.
+5. has a fresh session of the agent review the change, fix what matters and run the full checks;
+6. makes sure that a draft pull request with `Closes #<number>` is open, then takes the next issue.
 
 It works with Claude Code (`claude`), Copilot CLI (`copilot`) and Antigravity (`agy`).
 
@@ -52,7 +53,7 @@ gh issue-loop --harness copilot -- --model claude-sonnet-5.6 --reasoning-effort 
 gh issue-loop --harness agy -- --model gemini-4-neon --effort high
 ```
 
-The same model and effort are used to write the plan and to implement it.
+The same model and effort are used to write the plan, to implement it and to review the change.
 
 Each agent has its own spelling and its own list of models:
 
@@ -62,13 +63,14 @@ Each agent has its own spelling and its own list of models:
 
 ## What the agent is trusted with
 
-- **Permissions:** the agent implements the plan without asking for permission. The worktree protects your checkout, but it is not a sandbox: the agent can reach whatever your user account can.
-- **Quality:** the tool runs no checks. It tells the agent to follow the repository's own instructions, such as `AGENTS.md` and `CONTRIBUTING.md`, and to decide for itself how to verify the change where they say nothing. The agent then declares the work ready or not ready.
+- **Permissions:** the agent implements the plan and reviews the change without asking for permission. The worktree protects your checkout, but it is not a sandbox: the agent can reach whatever your user account can.
+- **Quality:** the tool runs no checks. It tells the agent to follow the repository's own instructions, such as `AGENTS.md` and `CONTRIBUTING.md`, and to decide for itself how to verify the change where they say nothing. Both the session that implements the plan and the one that reviews the change must declare the work ready.
+- **Review:** the reviewer sees the issue, the plan and the change, but not the session that wrote it. It reviews the way the repository's instructions ask, if they say how. It fixes what it finds itself, and nobody reviews those fixes before you do.
 - **Input:** the agent sees the issue and the comments by the repository's owner, members and collaborators. It does not see other people's comments.
 
 ## When something fails
 
-If the agent fails, or says that the work is not ready, the loop stops. It keeps the worktree and prints the commands that discard the attempt and make the issue available again.
+If the agent fails, or says that the work is not ready, before or after the review, the loop stops. It keeps the worktree and prints the commands that discard the attempt and make the issue available again.
 
 Plans and worktrees are in `.issue-loop/`, which the tool adds to the clone's `.git/info/exclude`.
 

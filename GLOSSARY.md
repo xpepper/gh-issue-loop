@@ -32,6 +32,10 @@ _Avoid_: Review, confirmation, checkpoint
 The separate checkout in which one issue is planned and implemented.
 _Avoid_: Sandbox, workspace
 
+**Review**:
+The examination of a finished change by a **Harness** session that did not write it, which also fixes what it finds.
+_Avoid_: Check, verification, approval
+
 **Outcome**:
-The **Harness**'s own statement, after carrying out a **Plan**, that the work is ready for a person to review or that it is not.
+The **Harness**'s own statement, after carrying out a **Plan** or after a **Review**, that the work is ready for the next step or that it is not.
 _Avoid_: Result, status, verdict
