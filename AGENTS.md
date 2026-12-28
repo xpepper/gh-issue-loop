@@ -44,7 +44,7 @@ The script must run on Bash 3.2, which rejects or misreads some code that newer 
 
 ## Prompts
 
-The tests cannot tell whether a prompt works. After changing one, try it with real harnesses in a throwaway repository. If you could not, say so in the pull request.
+The tests cannot tell whether a prompt works. After changing one, try it with real harnesses in a throwaway repository. If you could not, say so in the pull request, so that the maintainer can do it before merging.
 
 ## Vocabulary and commits
 
