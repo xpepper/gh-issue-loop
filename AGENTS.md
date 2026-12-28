@@ -17,7 +17,7 @@ bats tests
 BASH_UNDER_TEST=/bin/bash bats tests
 ```
 
-CI (`.github/workflows/ci.yml`) runs these checks on Ubuntu and macOS for every pull request.
+CI (`.github/workflows/ci.yml`) runs these checks on Ubuntu for every pull request, and the tests also with Bash 3.2. The tests run on macOS itself every night (`.github/workflows/macos.yml`), because GitHub is often short of macOS runners.
 
 ## Bash 3.2
 
