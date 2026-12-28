@@ -278,9 +278,17 @@ check_branch_is_new() {
 
 worktree_is_clean() { [ -z "$(git -C "$WORKTREE" status --porcelain)" ]; }
 
+# Deletes the branch if nothing was committed to it. Git leaves it behind when it
+# is interrupted while it creates the worktree.
+discard_empty_branch() {
+  [ "$(git rev-parse -q --verify "refs/heads/$BRANCH")" = "$BASE_SHA" ] || return 0
+  git branch -q -D "$BRANCH" || log "could not delete the branch $BRANCH"
+}
+
 # Removes the worktree and its branch, unless there is work in them.
 discard_worktree() {
   if [ ! -e "$WORKTREE" ]; then
+    discard_empty_branch
     STAGE=none
   elif worktree_is_clean && [ "$(git -C "$WORKTREE" rev-parse HEAD)" = "$BASE_SHA" ]; then
     git worktree remove "$WORKTREE"
