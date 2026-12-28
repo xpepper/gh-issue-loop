@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck --version
+      - run: shellcheck gh-issue-loop tests/fakes/*
+
+  tests:
+    name: Tests (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu
+            os: ubuntu-latest
+            bash: bash
+            version: "5."
+          - name: macOS, current Bash
+            os: macos-latest
+            bash: bash
+            version: "5."
+          - name: macOS, Bash 3.2
+            os: macos-latest
+            bash: /bin/bash
+            version: "3.2."
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      BASH_UNDER_TEST: ${{ matrix.bash }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Bats
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y bats
+      - name: Install Bats and a current Bash
+        if: runner.os == 'macOS'
+        run: brew install bats-core bash
+      - name: Check the version of the Bash under test
+        run: |
+          "$BASH_UNDER_TEST" --version | grep -F 'version ${{ matrix.version }}'
+      - run: bats tests
+
+  # The one check to require on main. Add every new job to its needs.
+  ci-ok:
+    name: CI ok
+    if: always() # a skipped job would count as passed
+    needs: [shellcheck, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every other job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
