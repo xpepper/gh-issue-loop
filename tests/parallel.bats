@@ -148,6 +148,15 @@ pr create Issue 7" ]
   assert_nothing_left
 }
 
+@test "the lock of a loop that has died is taken over by one with the same process number" {
+  export -f lock
+  # shellcheck disable=SC2016 # exec keeps the process number of the inner shell
+  run python3 "$BATS_TEST_DIRNAME/with_tty.py" $'q\n' bash -c 'lock 7 $$; exec "$@"' bash "${BASH_UNDER_TEST:-bash}" "$TOOL"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #7:"*"Approve this plan?"* ]]
+  assert_nothing_left
+}
+
 @test "the worktree of a loop that has died is kept, with its branch" {
   lock 7 "$(dead_process)"
   git worktree add -q --no-track -b issue-7 .issue-loop/worktrees/issue-7 origin/main
@@ -184,8 +193,10 @@ if [ "$1 $2" = "update-ref refs/issue-loop/issue-7" ] && once rival; then
   git branch issue-7 origin/main
 fi
 SH
+  echo 'git for-each-ref --format="%(refname)" refs/issue-loop >"$FAKE/locks"; echo "# The plan"' >"$FAKE/plan.sh"
   run answer $'s\n'
   [ "$status" -eq 0 ]
+  [ "$(cat "$FAKE/locks")" = refs/issue-loop/issue-8 ]
   [[ "$output" == *"issue #8:"*"no eligible issues"* && "$output" != *"issue #7:"* ]]
   assert_no_delete_commands "$output"
   assert_no_locks
@@ -199,6 +210,20 @@ SH
   run answer $'q\n'
   [ "$status" -eq 143 ]
   assert_nothing_left
+}
+
+@test "an interruption just after another loop took the lock leaves that lock alone" {
+  export RIVAL=$$
+  fake_git <<'SH'
+if [ "$1 $2" = "update-ref refs/issue-loop/issue-7" ] && once rival; then
+  trap '' TERM
+  git update-ref "$2" "$(echo "$RIVAL" | git hash-object -w --stdin)"
+  kill -TERM 0
+fi
+SH
+  run answer $'q\n'
+  [ "$status" -eq 143 ]
+  [ "$(git cat-file blob refs/issue-loop/issue-7)" = $$ ]
 }
 
 @test "a lock that cannot be taken or released is reported" {
