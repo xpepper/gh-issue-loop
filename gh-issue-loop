@@ -28,6 +28,8 @@ blocks it, or if a pull request that closes it is already linked.
 At the approval prompt: y approves, e opens the plan in $VISUAL or $EDITOR,
 s skips the issue for this run, q quits.
 
+The terminal bell rings when a plan is ready and when the loop ends.
+
 The harness runs without asking for permission while it implements a plan and
 reviews the change. The worktree keeps your checkout clean, but it is not a
 sandbox.
@@ -38,6 +40,12 @@ HELP
 
 log() { printf 'issue-loop: %s\n' "$*" >&2; }
 die() { log "error: $*"; exit 1; }
+
+# Rings the terminal bell. A terminal that was closed can pass the test and then
+# refuse the write, which must not stop on_exit before it cleans up. Bash 3.2
+# also keeps what it could not write and adds it to the next $(...), so that a
+# clean worktree looks changed. The subshell prevents that.
+ring_bell() { [ ! -t 2 ] || (printf '\a' >&2) || true; }
 
 # --- Settings ----------------------------------------------------------------
 
@@ -168,6 +176,9 @@ issue_text() {
 # worktree with approved work in it. on_exit acts on it.
 STAGE=none
 
+# Whether the user quit or interrupted the tool. on_exit then rings no bell.
+STOPPED_BY_USER=false
+
 create_worktree() {
   run git fetch -q origin "$BASE_BRANCH"
   run git worktree add -q --no-track -b "$BRANCH" "$WORKTREE" "origin/$BASE_BRANCH"
@@ -230,6 +241,7 @@ on_exit() {
   local status=$?
   trap - EXIT INT TERM
   stop_progress
+  $DRY_RUN || $STOPPED_BY_USER || ring_bell
   case "$STAGE" in
     planning) discard_worktree ;;
     executing) explain_recovery ;;
@@ -338,6 +350,7 @@ await_approval() {
   local answer
   printf '\n' >&2
   cat "$1" >&2
+  ring_bell
   while true; do
     printf '\nIssue #%s: %s\n' "$NUMBER" "$TITLE" >&2
     printf 'Approve this plan? [y]es, [e]dit, [s]kip, [q]uit: ' >&2
@@ -569,7 +582,7 @@ process_issue() {
   await_approval "$PLAN_FILE"
   case "$DECISION" in
     skip) discard_worktree; return ;;
-    quit) exit 0 ;;
+    quit) STOPPED_BY_USER=true; exit 0 ;;
   esac
 
   STAGE=executing
@@ -601,8 +614,8 @@ main() {
   parse_args "$@"
   check_environment
   trap on_exit EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  trap 'STOPPED_BY_USER=true; exit 130' INT
+  trap 'STOPPED_BY_USER=true; exit 143' TERM
 
   local issue
   while true; do

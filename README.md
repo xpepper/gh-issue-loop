@@ -36,6 +36,8 @@ Everything after `--` goes to the agent. `gh issue-loop --help` describes every 
 
 At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Skipping and quitting keep only the plan file.
 
+The tool rings the terminal bell when a plan is ready, and when the loop ends or stops on a failure. Many terminals can turn the bell into a notification.
+
 An agent can work for a long time without printing anything. Meanwhile, the tool reports every minute how long it has been running, how many commits it has made and how many files have uncommitted changes.
 
 ### Choose the model and reasoning effort

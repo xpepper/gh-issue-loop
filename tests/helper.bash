@@ -63,6 +63,9 @@ answer() {
   python3 "$BATS_TEST_DIRNAME/with_tty.py" "$keys" "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"
 }
 
+# Counts the bells in $output.
+bells() { tr -dc '\a' <<<"$output" | wc -c; }
+
 assert_nothing_left() {
   [ -z "$(git -C "$CLONE" status --porcelain)" ]
   [ -z "$(git -C "$CLONE" branch --list 'issue-*')" ]

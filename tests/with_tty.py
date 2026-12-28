@@ -1,7 +1,8 @@
 """Runs a command at a terminal, and types the first argument into it.
 
 Standard input and standard error of the command are the terminal. What the
-command writes there is copied to standard error, bells included.
+command writes there is copied to standard error, bells included. To close the
+terminal, the command can kill $TERMINAL_PID.
 
 The command gets its own process group and the default Ctrl-C handling, which a
 test runner started in the background would otherwise have switched off.
@@ -35,6 +36,7 @@ os.write(master, sys.argv[1].encode())
 copier = threading.Thread(target=copy_to_stderr, args=(master,), daemon=True)
 copier.start()
 signal.signal(signal.SIGINT, signal.SIG_DFL)
+os.environ["TERMINAL_PID"] = str(os.getpid())
 status = subprocess.run(
     sys.argv[2:], stdin=slave, stderr=slave, start_new_session=True, timeout=50
 ).returncode
