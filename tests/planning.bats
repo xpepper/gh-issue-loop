@@ -100,6 +100,17 @@ load helper
   assert_nothing_left
 }
 
+@test "the loop stops without asking when it cannot discard typed input" {
+  printf '%s\n' '#!/bin/sh' '[ "$1" != -icanon ] || exit 1' 'exec /bin/stty "$@"' >"$FAKE/bin/stty"
+  chmod +x "$FAKE/bin/stty"
+  run answer $'y\n'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"cannot discard what was typed"* ]]
+  [[ "$output" != *"Approve this plan?"* ]]
+  [ ! -s "$FAKE/writes.log" ]
+  assert_nothing_left
+}
+
 @test "a failed or empty plan stops the loop and leaves nothing behind" {
   echo 'exit 3' >"$FAKE/plan.sh"
   run answer $'y\n'
