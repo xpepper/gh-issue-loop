@@ -232,7 +232,7 @@ STOPPED_BY_USER=false
 fetch_base_branch() {
   local try
   for try in 1 2 3; do
-    ! run git fetch -q origin "$BASE_BRANCH" || return 0
+    run git fetch -q origin "$BASE_BRANCH" && return 0
     [ "$try" -lt 3 ] || die "cannot fetch $BASE_BRANCH from origin"
     log "git fetch failed, trying again"
     sleep 1
