@@ -22,6 +22,7 @@ assert_kept_worktree_of_rival() {
   assert_no_delete_commands "$output"
   [ -e "$CLONE/.issue-loop/worktrees/$1/greeting.txt" ]
   git show-ref --verify --quiet "refs/heads/$1"
+  assert_no_locks
 }
 
 @test "a worktree that something else creates first is kept" {
@@ -68,4 +69,158 @@ SH
   [[ "$output" == *"cannot fetch main"* && "$output" != *"Approve this plan?"* ]]
   [ "$(wc -l <"$FAKE/fetches")" -eq 3 ]
   assert_nothing_left
+}
+
+# --- Locks ---
+
+# The first loop finished issue 7, and the second one took issue 8 meanwhile.
+assert_both_loops_worked() {
+  [ "$status" -eq 0 ]
+  [ "$(cat "$FAKE/writes.log")" = "issue edit 7 --add-label in-progress
+issue comment 7
+pr create Issue 7" ]
+  [ "$(cat "$FAKE/second/status")" -eq 0 ]
+  local second; second="$(cat "$FAKE/second/output")"
+  [[ "$second" == *"issue #8:"*"# The plan"*"no eligible issues"* ]]
+  [[ "$second" != *"issue #7:"* ]]
+  assert_no_delete_commands "$second"
+  assert_no_locks
+}
+
+@test "while one loop plans, a second one takes the next issue" {
+  issues "$(issue 7)" "$(issue 8)"
+  second_loop $'s\n'
+  printf '%s\n' "bash \"\$FAKE/second.sh\"" 'echo "# The plan"' >"$FAKE/plan.sh"
+  run answer $'y\n' --once
+  assert_both_loops_worked
+  [ "$(grep -c "issue #7 is taken by another loop" "$FAKE/second/output")" -eq 1 ]
+}
+
+@test "while one loop waits for approval, a second one takes the next issue" {
+  issues "$(issue 7)" "$(issue 8)"
+  second_loop $'s\n'
+  EDITOR="bash '$FAKE/second.sh' #" run answer $'e\ny\n' --once
+  assert_both_loops_worked
+}
+
+@test "while one loop implements, a second one takes the next issue" {
+  issues "$(issue 7)" "$(issue 8)"
+  second_loop $'s\n'
+  { echo "bash \"\$FAKE/second.sh\""; cat "$FAKE/execute.sh"; } >"$FAKE/execute2" && mv "$FAKE/execute2" "$FAKE/execute.sh"
+  run answer $'y\n' --once
+  assert_both_loops_worked
+}
+
+@test "a second loop with no other issue ends normally" {
+  second_loop ''
+  printf '%s\n' "bash \"\$FAKE/second.sh\"" 'echo "# The plan"' >"$FAKE/plan.sh"
+  run answer $'y\n'
+  [ "$status" -eq 0 ]
+  [ "$(cat "$FAKE/second/status")" -eq 0 ]
+  local second; second="$(cat "$FAKE/second/output")"
+  [[ "$second" == *"issue #7 is taken by another loop"*"no eligible issues"* ]]
+  assert_no_delete_commands "$second"
+}
+
+@test "an issue that was passed over is not offered later, when it is free again" {
+  issues "$(issue 7)" "$(issue 8)"
+  lock 7 $$
+  echo 'git update-ref -d refs/issue-loop/issue-7; echo "# The plan"' >"$FAKE/plan.sh"
+  run answer $'s\ns\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #8:"*"no eligible issues"* && "$output" != *"issue #7:"* ]]
+  assert_nothing_left
+}
+
+@test "--once does not count an issue that was passed over" {
+  issues "$(issue 7)" "$(issue 8)"
+  lock 7 $$
+  run answer $'s\n' --once
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #8:"*"Approve this plan?"* ]]
+}
+
+@test "the lock of a loop that has died is taken over" {
+  lock 7 "$(dead_process)"
+  run answer $'q\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #7:"*"Approve this plan?"* ]]
+  assert_nothing_left
+}
+
+@test "the worktree of a loop that has died is kept, with its branch" {
+  lock 7 "$(dead_process)"
+  git worktree add -q --no-track -b issue-7 .issue-loop/worktrees/issue-7 origin/main
+  run answer $'q\n'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"git worktree remove --force"*"git branch -D issue-7"* ]]
+  [ -e .issue-loop/worktrees/issue-7/greeting.txt ]
+  git show-ref --verify --quiet refs/heads/issue-7
+  assert_no_locks
+}
+
+@test "if two loops take over the same lock, only one gets the issue" {
+  issues "$(issue 7)" "$(issue 8)"
+  lock 7 "$(dead_process)"
+  export RIVAL=$$
+  fake_git <<'SH'
+if [ "$1 $2" = "update-ref refs/issue-loop/issue-7" ] && once rival; then
+  git update-ref "$2" "$(echo "$RIVAL" | git hash-object -w --stdin)"
+fi
+SH
+  run answer $'s\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #7 is taken by another loop (process $$)"*"issue #8:"* ]]
+  [[ "$output" != *"issue #7:"* ]]
+  [ "$(git cat-file blob refs/issue-loop/issue-7)" = $$ ]
+}
+
+@test "an issue that another loop has just finished is left alone" {
+  issues "$(issue 7)" "$(issue 8)"
+  # The other loop finishes between our reading of the list and our lock.
+  fake_git <<'SH'
+if [ "$1 $2" = "update-ref refs/issue-loop/issue-7" ] && once rival; then
+  gh issue edit 7 --add-label in-progress
+  git branch issue-7 origin/main
+fi
+SH
+  run answer $'s\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #8:"*"no eligible issues"* && "$output" != *"issue #7:"* ]]
+  assert_no_delete_commands "$output"
+  assert_no_locks
+}
+
+@test "an interruption while the lock is being taken releases it" {
+  fake_git <<'SH'
+# Signals the whole process group, but lets Git itself finish.
+if [ "$1 $2" = "update-ref refs/issue-loop/issue-7" ]; then trap '' TERM; kill -TERM 0; fi
+SH
+  run answer $'q\n'
+  [ "$status" -eq 143 ]
+  assert_nothing_left
+}
+
+@test "a lock that cannot be taken or released is reported" {
+  issues "$(issue 7)" "$(issue 8)"
+  fake_git <<'SH'
+if [ "$1 $2" = "update-ref -d" ] && once release; then echo "no release" >&2; exit 1; fi
+if [ "$1 $2" = "update-ref refs/issue-loop/issue-8" ]; then echo "no lock" >&2; exit 1; fi
+SH
+  run answer $'s\n'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no release"*"could not release the lock refs/issue-loop/issue-7"* ]]
+  [[ "$output" == *"cannot lock issue #8: no lock"* ]]
+}
+
+@test "--dry-run passes over a locked issue and leaves the locks as they were" {
+  issues "$(issue 7)" "$(issue 8)"
+  lock 7 $$
+  lock 8 "$(dead_process)"
+  local before; before="$(git for-each-ref)"
+  run tool --dry-run
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"issue #7 is taken by another loop"*"issue #8:"*"Would run:"* ]]
+  [ "$before" = "$(git for-each-ref)" ]
+  [ ! -s "$FAKE/writes.log" ]
 }

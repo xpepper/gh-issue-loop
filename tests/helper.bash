@@ -66,6 +66,14 @@ answer() {
 # Counts the bells in $output.
 bells() { tr -dc '\a' <<<"$output" | wc -c; }
 
+# lock <issue> <process>: locks the issue, as a loop in that process would.
+lock() { git update-ref "refs/issue-loop/issue-$1" "$(echo "$2" | git hash-object -w --stdin)"; }
+
+# Prints the number of a process that has ended.
+dead_process() { sh -c 'echo $$'; }
+
+assert_no_locks() { [ -z "$(git -C "$CLONE" for-each-ref refs/issue-loop)" ]; }
+
 # Replaces git with one that first runs the script on standard input, and then
 # the real Git. In that script, "once <name>" succeeds only the first time, so
 # that the script can use git too.
@@ -82,7 +90,23 @@ fake_git() {
   chmod +x "$FAKE/bin/git"
 }
 
+# second_loop <keys> [arguments]: writes $FAKE/second.sh, which runs a whole
+# second loop in the same clone. Call it from a fake that the first loop runs.
+# Only the first call does something, because the second loop runs that fake too.
+# shellcheck disable=SC2016 # the generated script expands these
+second_loop() {
+  local keys="$1"
+  shift
+  {
+    printf 'mkdir "$FAKE/second" 2>/dev/null || exit 0\n'
+    printf 'cd %q\n' "$CLONE"
+    printf '%q ' python3 "$BATS_TEST_DIRNAME/with_tty.py" "$keys" "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"
+    printf '>"$FAKE/second/output" 2>&1 </dev/null\necho $? >"$FAKE/second/status"\n'
+  } >"$FAKE/second.sh"
+}
+
 assert_nothing_left() {
+  assert_no_locks
   [ -z "$(git -C "$CLONE" status --porcelain)" ]
   [ -z "$(git -C "$CLONE" branch --list 'issue-*')" ]
   [ "$(git -C "$CLONE" worktree list | wc -l)" -eq 1 ]
