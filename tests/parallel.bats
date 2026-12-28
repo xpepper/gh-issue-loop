@@ -47,3 +47,25 @@ SH
   [[ "$output" != *"unbound variable"* ]]
   assert_nothing_left
 }
+
+# --- Fetching ---
+
+@test "a fetch that fails once is tried again" {
+  fake_git <<'SH'
+if [ "$1" = fetch ] && once fetch; then echo "error: cannot lock ref" >&2; exit 1; fi
+SH
+  run answer $'q\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"cannot lock ref"*"Approve this plan?"* ]]
+}
+
+@test "a fetch that keeps failing stops the loop after three tries" {
+  fake_git <<'SH'
+if [ "$1" = fetch ]; then echo try >>"$FAKE/fetches"; exit 1; fi
+SH
+  run answer $'q\n'
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"cannot fetch main"* && "$output" != *"Approve this plan?"* ]]
+  [ "$(wc -l <"$FAKE/fetches")" -eq 3 ]
+  assert_nothing_left
+}
