@@ -32,6 +32,10 @@ _Avoid_: Review, confirmation, checkpoint
 The separate checkout in which one issue is planned and implemented.
 _Avoid_: Sandbox, workspace
 
+**Issue Lock**:
+The mark by which one running loop holds an issue, so that other loops in the same clone pass over it.
+_Avoid_: Claim, reservation, lock file
+
 **Review**:
 The examination of a finished change by a **Harness** session that did not write it, which also fixes what it finds.
 _Avoid_: Check, verification, approval

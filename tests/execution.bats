@@ -8,6 +8,7 @@ assert_stopped_with() {
   [[ "$output" == *"git worktree remove --force"* && "$output" == *"--remove-label in-progress"* ]]
   [ -d .issue-loop/worktrees/issue-7 ]
   [ "$(cat "$FAKE/prs.json")" = '[]' ]
+  assert_no_locks
 }
 
 @test "an approved plan ends as a draft PR, and the worktree goes" {
@@ -22,6 +23,7 @@ pr create Issue 7" ]
   [ "$(git worktree list | wc -l)" -eq 1 ]
   [ "$(cat greeting.txt)" = hello ]
   [ -z "$(git status --porcelain)" ]
+  assert_no_locks
 }
 
 @test "the approved plan is posted as edited, without local paths" {
@@ -126,6 +128,7 @@ SH
   [ "$status" -eq 130 ]
   [ "$(tail -1 .issue-loop/worktrees/issue-7/greeting.txt)" = half ]
   [[ "$output" == *"git worktree remove --force"* ]]
+  assert_no_locks
 }
 
 @test "the printed recovery commands make the issue available again" {

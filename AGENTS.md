@@ -30,11 +30,13 @@ The script must run on Bash 3.2, which rejects or misreads some code that newer 
 
 - Everything specific to one harness stays in `run_plan` and `run_execute`. A new harness also needs its name in `SUPPORTED_HARNESSES`, in the help text, in the README, and in the `setup` function of `tests/helper.bash`.
 - Only `await_approval` knows how a plan is approved. The rest of the script sees only `DECISION`.
+- Only `take_lock` and `release_lock` know how an issue lock is stored.
 
 ## Safety rules
 
 - `--dry-run` changes nothing. Any command that `preview_issue` reaches and that changes something must go through `run`.
 - Uncommitted work is never deleted. The script prints `git worktree remove --force` for the user, but never runs it.
+- A loop only removes a worktree that it created itself. `STAGE` and `BASE_SHA` must never describe another one.
 - Nothing is implemented before the plan is approved.
 
 ## Tests

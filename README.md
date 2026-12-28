@@ -40,6 +40,10 @@ The tool rings the terminal bell when a plan is ready, and when the loop ends or
 
 An agent can work for a long time without printing anything. Meanwhile, the tool reports every minute how long it has been running, how many commits it has made and how many files have uncommitted changes.
 
+### Run several loops
+
+You can run several loops in the same clone, each in its own terminal. A loop passes over an issue that another one is working on, and takes the next one. It does not come back to that issue in the same run. This does not cover loops in different clones or on different computers.
+
 ### Choose the model and reasoning effort
 
 The tool does not pick a model or an effort level, so each agent uses its own defaults. To choose them, pass the agent's options after `--`:
@@ -73,6 +77,8 @@ Each agent has its own spelling and its own list of models:
 ## When something fails
 
 If the agent fails, or says that the work is not ready, before or after the review, the loop stops. It keeps the worktree and prints the commands that discard the attempt and make the issue available again.
+
+If a loop is killed, the next loop that reaches its issue takes over its lock. If it finds a worktree there, it keeps it, stops and prints the same commands. The lock contains the number of the loop's process. If another program has that number by now, the issue is passed over as if a loop were working on it. To remove the lock, run `git update-ref -d refs/issue-loop/issue-<number>`.
 
 Plans and worktrees are in `.issue-loop/`, which the tool adds to the clone's `.git/info/exclude`.
 
