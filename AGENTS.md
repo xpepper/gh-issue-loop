@@ -35,6 +35,7 @@ The script must run on Bash 3.2, which rejects or misreads some code that newer 
 
 - `--dry-run` changes nothing. Any command that `preview_issue` reaches and that changes something must go through `run`.
 - Uncommitted work is never deleted. The script prints `git worktree remove --force` for the user, but never runs it.
+- A loop only removes a worktree that it created itself. `STAGE` and `BASE_SHA` must never describe another one.
 - Nothing is implemented before the plan is approved.
 
 ## Tests

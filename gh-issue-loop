@@ -175,13 +175,26 @@ issue_text() {
 # What leaving now would leave behind: nothing, a worktree for planning, or a
 # worktree with approved work in it. on_exit acts on it.
 STAGE=none
+BASE_SHA="" # the commit that the worktree started from
 
 # Whether the user quit or interrupted the tool. on_exit then rings no bell.
 STOPPED_BY_USER=false
 
+fetch_base_branch() { run git fetch -q origin "$BASE_BRANCH"; }
+
+# Creates the worktree and its branch from the commit $1.
+add_worktree() { run git worktree add -q --no-track -b "$BRANCH" "$WORKTREE" "$1"; }
+
+# Creates the worktree and records that it is ours to clean up.
 create_worktree() {
-  run git fetch -q origin "$BASE_BRANCH"
-  run git worktree add -q --no-track -b "$BRANCH" "$WORKTREE" "origin/$BASE_BRANCH"
+  fetch_base_branch
+  BASE_SHA="$(git rev-parse --verify "origin/$BASE_BRANCH^{commit}")"
+  # Set first, so that an interruption cleans up what Git has just created.
+  STAGE=planning
+  add_worktree "$BASE_SHA" || {
+    STAGE=none
+    die "cannot create the worktree $WORKTREE (something else may have created it or its branch)"
+  }
 }
 
 # Keeps .issue-loop/ out of git status without touching a tracked file.
@@ -567,6 +580,8 @@ process_issue() {
   PLAN_FILE="$ROOT/.issue-loop/plan-$NUMBER.md"
   PR_BODY="$WORKTREE/.issue-loop/pr-body.md"
   ON_REMOTE=false
+  STAGE=none
+  BASE_SHA=""
   SEEN="$(jq -c --argjson n "$NUMBER" '. + [$n]' <<<"$SEEN")"
   log "issue #$NUMBER: $TITLE"
   if $DRY_RUN; then preview_issue; return; fi
@@ -574,9 +589,7 @@ process_issue() {
   check_branch_is_new
   ISSUE_TEXT="$(issue_text "$1")"
   ignore_state_dir
-  STAGE=planning
   create_worktree
-  BASE_SHA="$(git -C "$WORKTREE" rev-parse HEAD)"
   write_plan
 
   await_approval "$PLAN_FILE"
@@ -599,7 +612,8 @@ process_issue() {
 # real run uses, which only print during --dry-run.
 preview_issue() {
   echo "Would run:"
-  create_worktree
+  fetch_base_branch
+  add_worktree "origin/$BASE_BRANCH"
   run_plan "PLAN_PROMPT"
   echo "Would wait for your approval, then run:"
   claim_issue

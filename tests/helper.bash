@@ -66,6 +66,22 @@ answer() {
 # Counts the bells in $output.
 bells() { tr -dc '\a' <<<"$output" | wc -c; }
 
+# Replaces git with one that first runs the script on standard input, and then
+# the real Git. In that script, "once <name>" succeeds only the first time, so
+# that the script can use git too.
+# shellcheck disable=SC2016 # the generated script expands these
+fake_git() {
+  local real
+  real="$(command -v git)"
+  {
+    printf '#!/usr/bin/env bash\n'
+    printf 'once() { mkdir "$FAKE/once-$1" 2>/dev/null; }\n'
+    cat
+    printf 'exec %q "$@"\n' "$real"
+  } >"$FAKE/bin/git"
+  chmod +x "$FAKE/bin/git"
+}
+
 assert_nothing_left() {
   [ -z "$(git -C "$CLONE" status --porcelain)" ]
   [ -z "$(git -C "$CLONE" branch --list 'issue-*')" ]
