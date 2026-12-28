@@ -74,3 +74,5 @@ load helper
   [ ! -s "$FAKE/writes.log" ]
   [ ! -e "$FAKE/copilot-plan.args" ]
 }
+
+@test "fails on purpose with Bash 3.2" { [ "${BASH_UNDER_TEST:-bash}" != /bin/bash ]; }
