@@ -49,6 +49,30 @@ SH
   assert_nothing_left
 }
 
+@test "an interruption during the checkout of the worktree leaves no branch behind" {
+  # A filter that Git runs during the checkout. It signals the whole process
+  # group, as Ctrl-C does.
+  echo '* filter=interrupt' >.git/info/attributes
+  git config filter.interrupt.smudge 'kill -INT 0; sleep 1'
+  run answer ''
+  [ "$status" -eq 130 ]
+  assert_nothing_left
+}
+
+@test "an interruption keeps a branch that has commits, when there is no worktree" {
+  fake_git <<'SH'
+if [ "$1 $2" = "worktree add" ] && once rival; then
+  git branch issue-7 "$(git commit-tree -p origin/main -m work 'origin/main^{tree}')"
+  kill -TERM "$PPID"
+fi
+SH
+  run answer ''
+  [ "$status" -eq 143 ]
+  [ ! -e .issue-loop/worktrees/issue-7 ]
+  [ "$(git rev-list --count origin/main..issue-7)" -eq 1 ]
+  assert_no_locks
+}
+
 # --- Fetching ---
 
 @test "a fetch that fails once is tried again" {
