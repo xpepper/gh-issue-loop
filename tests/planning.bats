@@ -81,6 +81,25 @@ load helper
   [ ! -s "$FAKE/writes.log" ]
 }
 
+@test "y typed during planning does not approve the plan" {
+  printf '%s\n' "$TYPE_NOW" 'echo "# The plan"' >"$FAKE/plan.sh"
+  run answer $'y\nq\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"type now: "*"Approve this plan?"* ]]
+  [ ! -s "$FAKE/writes.log" ]
+  assert_nothing_left
+}
+
+@test "y typed while the editor is open does not approve the plan" {
+  echo "$TYPE_NOW" >"$FAKE/editor.sh"
+  EDITOR="bash '$FAKE/editor.sh' #" run answer $'e\ny\nq\n'
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"type now: "* ]]
+  [ "$(grep -c "Approve this plan?" <<<"$output")" -eq 2 ]
+  [ ! -s "$FAKE/writes.log" ]
+  assert_nothing_left
+}
+
 @test "a failed or empty plan stops the loop and leaves nothing behind" {
   echo 'exit 3' >"$FAKE/plan.sh"
   run answer $'y\n'

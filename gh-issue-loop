@@ -415,6 +415,18 @@ has_plan() { grep -q '[^[:space:]]' "$PLAN_FILE"; }
 
 # --- Approval gate -----------------------------------------------------------
 
+# Throws away what was typed before now, an unfinished line included. Without
+# -icanon, cat would wait for a whole line. The subshell ignores interruptions,
+# so that the terminal always gets its mode back; the main process still acts
+# on them afterwards.
+discard_typed_input() (
+  trap '' INT TERM
+  mode="$(stty -g)" || exit 1
+  stty -icanon min 0 time 0 && cat >/dev/null
+  discarded=$?
+  stty "$mode" && exit "$discarded"
+)
+
 # Waits for a decision on the plan in file $1, and sets DECISION to approve,
 # skip or quit. Nothing else in this script knows how the decision is made.
 await_approval() {
@@ -424,6 +436,7 @@ await_approval() {
   ring_bell
   while true; do
     printf '\nIssue #%s: %s\n' "$NUMBER" "$TITLE" >&2
+    discard_typed_input || die "cannot discard what was typed before the prompt"
     printf 'Approve this plan? [y]es, [e]dit, [s]kip, [q]uit: ' >&2
     read -r answer || answer=q
     case "$answer" in
