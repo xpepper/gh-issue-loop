@@ -49,14 +49,29 @@ SH
   assert_nothing_left
 }
 
-@test "an interruption during the checkout of the worktree leaves no branch behind" {
-  # A filter that Git runs during the checkout. It signals the whole process
-  # group, as Ctrl-C does.
+# Sets up a filter that Git runs during the checkout. It signals the whole
+# process group, as Ctrl-C does.
+interrupt_checkout() {
   echo '* filter=interrupt' >.git/info/attributes
   git config filter.interrupt.smudge 'kill -INT 0; sleep 1'
+}
+
+@test "an interruption during the checkout of the worktree leaves no branch behind" {
+  interrupt_checkout
   run answer ''
   [ "$status" -eq 130 ]
   assert_nothing_left
+}
+
+@test "a branch that cannot be deleted after an interruption is reported, and the lock released" {
+  interrupt_checkout
+  fake_git <<'SH'
+if [ "$1 $2 $3" = "branch -q -D" ]; then exit 1; fi
+SH
+  run answer ''
+  [ "$status" -eq 130 ]
+  [[ "$output" == *"could not delete the branch issue-7"* ]]
+  assert_no_locks
 }
 
 @test "an interruption keeps a branch that has commits, when there is no worktree" {
