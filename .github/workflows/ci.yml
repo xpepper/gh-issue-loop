@@ -33,38 +33,30 @@ jobs:
           "$BASH_UNDER_TEST" --version | grep -F 'version 5.'
       - run: bats tests
 
-  # GitHub is short of macOS runners, so one job tests both Bash versions.
-  tests-macos:
-    name: Tests (macOS)
-    runs-on: macos-latest
+  # Bash 3.2 is what macOS ships. Testing it on Linux means that no pull request
+  # waits for a macOS runner. macos.yml tests on macOS itself.
+  tests-bash32:
+    name: Tests (Bash 3.2)
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - name: Install Bats and a current Bash
-        id: install
-        run: brew install bats-core bash
       - name: Test with Bash 3.2
-        timeout-minutes: 6
-        env:
-          BASH_UNDER_TEST: /bin/bash
+        # The image has Bash 3.2 in /usr/local/bin. Bats and the fakes need the
+        # current Bash that apk installs in /bin.
         run: |
-          "$BASH_UNDER_TEST" --version | grep -F 'version 3.2.'
-          bats tests
-      - name: Test with Bash 5.x
-        # Also when the run above failed, so that neither result hides the other.
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 6
-        env:
-          BASH_UNDER_TEST: bash
-        run: |
-          "$BASH_UNDER_TEST" --version | grep -F 'version 5.'
-          bats tests
+          docker run --rm --init -v "$PWD:/src:ro" -w /src bash:3.2 sh -euc '
+            apk add --no-cache bash bats git jq python3
+            export PATH="/bin:$PATH"
+            bash --version | grep -F "version 5."
+            /usr/local/bin/bash --version | grep -F "version 3.2."
+            BASH_UNDER_TEST=/usr/local/bin/bash bats tests'
 
   # The one check to require on main. Add every new job to its needs.
   ci-ok:
     name: CI ok
     if: always() # a skipped job would count as passed
-    needs: [shellcheck, tests-ubuntu, tests-macos]
+    needs: [shellcheck, tests-ubuntu, tests-bash32]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
