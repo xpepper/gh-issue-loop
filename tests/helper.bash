@@ -2,6 +2,11 @@
 
 TOOL="$BATS_TEST_DIRNAME/../gh-issue-loop"
 
+# A line for a fake. It has the next line typed, and waits until that line is in
+# the terminal, without reading it.
+# shellcheck disable=SC2034 # the tests use it
+TYPE_NOW="printf 'type now: ' >&2; until read -t 0 <&2; do sleep 0.1; done"
+
 setup() {
   export FAKE="$BATS_TEST_TMPDIR/fake"
   export HOME="$BATS_TEST_TMPDIR/home"
@@ -56,7 +61,8 @@ issue() {
 # Runs the tool under the Bash being tested.
 tool() { "${BASH_UNDER_TEST:-bash}" "$TOOL" "$@"; }
 
-# answer <keys> [arguments]: runs the tool at a terminal and types the keys.
+# answer <keys> [arguments]: runs the tool at a terminal and types the keys, one
+# line at each approval prompt, or when a fake runs $TYPE_NOW.
 answer() {
   local keys="$1"
   shift

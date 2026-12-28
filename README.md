@@ -34,7 +34,7 @@ gh issue-loop --harness copilot -- --experimental --yolo
 
 Everything after `--` goes to the agent. `gh issue-loop --help` describes every option and says which issues are skipped.
 
-At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Skipping and quitting keep only the plan file.
+At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Anything typed before the prompt appears is ignored. Skipping and quitting keep only the plan file.
 
 The tool rings the terminal bell when a plan is ready, and when the loop ends or stops on a failure. Many terminals can turn the bell into a notification.
 

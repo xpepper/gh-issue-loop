@@ -81,12 +81,12 @@ load helper
   [ "$(bells)" -eq 0 ]
 }
 
-@test "no bell is written when standard error is a file" {
-  # shellcheck disable=SC2016 # sh expands these
+@test "no bell is written when standard error is not a terminal" {
+  # A pipe, so that the prompt still reaches with_tty.py, which answers it.
+  # shellcheck disable=SC2016 # bash expands these
   run python3 "$BATS_TEST_DIRNAME/with_tty.py" $'s\n' \
-    sh -c '"$@" 2>"$FAKE/log"' sh "${BASH_UNDER_TEST:-bash}" "$TOOL"
+    bash -o pipefail -c '"$@" 2>&1 | cat >&2' bash "${BASH_UNDER_TEST:-bash}" "$TOOL"
   [ "$status" -eq 0 ]
-  output="$(cat "$FAKE/log")"
   [[ "$output" == *"Approve this plan?"*"no eligible issues"* ]]
   [ "$(bells)" -eq 0 ]
 }
