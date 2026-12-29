@@ -86,3 +86,7 @@ Plans and worktrees are in `.issue-loop/`, which the tool adds to the clone's `.
 ## Development
 
 You need `shellcheck`, `bats` and `python3`. [AGENTS.md](AGENTS.md) has the checks to run before a pull request, and the rules for changing the code, the tests and the prompts.
+
+## Licence
+
+This tool is available under the [MIT licence](LICENSE).
