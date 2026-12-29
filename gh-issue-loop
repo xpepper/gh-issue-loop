@@ -3,6 +3,9 @@
 # Run with --help for usage. Must keep working on Bash 3.2, which macOS ships.
 set -euo pipefail
 
+# Raise this in every pull request that changes this file. AGENTS.md has the rules.
+TOOL_VERSION="0.1.0"
+
 usage() {
   cat <<'HELP'
 Usage: gh issue-loop [options] [-- harness-options...]
@@ -17,6 +20,7 @@ Options:
   --label <name>    label that marks an issue as ready (default: ready-for-agent)
   --once            handle a single issue, then exit
   --dry-run         show the next issue and the commands, and change nothing
+  --version         show the version
   -h, --help        show this help
 
 Everything after -- goes to the harness, to plan, to implement and to review:
@@ -68,6 +72,7 @@ parse_args() {
         ;;
       --once) ONCE=true; shift ;;
       --dry-run) DRY_RUN=true; shift ;;
+      --version) printf 'gh-issue-loop %s\n' "$TOOL_VERSION"; exit 0 ;;
       -h | --help) usage; exit 0 ;;
       --) shift; HARNESS_OPTIONS=("$@"); break ;;
       *) die "unknown option: $1 (see --help)" ;;
@@ -481,7 +486,8 @@ claim_issue() {
 
 write_plan_comment() {
   {
-    printf '%s\n**Approved plan**, written with %s.\n\n' "$PLAN_MARKER" "$HARNESS"
+    printf '%s\n**Approved plan**, written with %s by gh-issue-loop %s.\n\n' \
+      "$PLAN_MARKER" "$HARNESS" "$TOOL_VERSION"
     cat "$PLAN_FILE"
   } >"$ROOT/.issue-loop/comment-$NUMBER.md"
 }

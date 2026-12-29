@@ -30,11 +30,12 @@ gh issue-loop --dry-run          # show the next issue and the commands, change 
 gh issue-loop --once             # handle one issue
 gh issue-loop --label ready      # use another label than ready-for-agent
 gh issue-loop --harness copilot -- --experimental --yolo
+gh issue-loop --version          # show the version
 ```
 
 Everything after `--` goes to the agent. `gh issue-loop --help` describes every option and says which issues are skipped.
 
-At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Anything typed before the prompt appears is ignored. Skipping and quitting keep only the plan file.
+At the prompt, `y` approves the plan, `e` opens it in your editor, `s` skips the issue for this run and `q` quits. Anything typed before the prompt appears is ignored. Skipping and quitting keep only the plan file. The comment with the approved plan names the version of the tool.
 
 The tool rings the terminal bell when a plan is ready, and when the loop ends or stops on a failure. Many terminals can turn the bell into a notification.
 

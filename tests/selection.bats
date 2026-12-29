@@ -4,7 +4,16 @@ load helper
   cd /
   run tool --help
   [ "$status" -eq 0 ]
-  [[ "$output" == *"--harness <name>"* && "$output" == *"--dry-run"* ]]
+  [[ "$output" == *"--harness <name>"* && "$output" == *"--dry-run"* && "$output" == *"--version"* ]]
+}
+
+@test "--version needs no repository, no harness and no other tool" {
+  mkdir "$FAKE/none"
+  local shell; shell="$(command -v "${BASH_UNDER_TEST:-bash}")"
+  cd /
+  PATH="$FAKE/none" run "$shell" "$TOOL" --version
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ ^gh-issue-loop\ [0-9]+\.[0-9]+\.[0-9]+$ ]]
 }
 
 @test "an unknown option, a missing value and an unknown harness are errors" {
