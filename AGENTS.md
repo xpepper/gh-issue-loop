@@ -7,9 +7,12 @@ The tool is one Bash script, `gh-issue-loop`. The tests in `tests/` run it with 
 Run these checks:
 
 ```bash
-shellcheck gh-issue-loop tests/fakes/*
+shellcheck gh-issue-loop tests/check-version tests/fakes/*
 bats tests
+tests/check-version "$(git merge-base origin/main HEAD)"
 ```
+
+`tests/check-version` compares commits, so run it after you commit.
 
 `bats tests` uses the first `bash` on your `PATH`, which must be a current version. On macOS, also run the tests with the Bash 3.2 that the system ships:
 
@@ -18,6 +21,17 @@ BASH_UNDER_TEST=/bin/bash bats tests
 ```
 
 CI (`.github/workflows/ci.yml`) runs these checks on Ubuntu for every pull request, and the tests also with Bash 3.2. The tests run on macOS itself every night (`.github/workflows/macos.yml`), because GitHub is often short of macOS runners.
+
+## Version
+
+`TOOL_VERSION` in `gh-issue-loop` is the version of the tool. It follows [Semantic Versioning](https://semver.org).
+
+- A pull request that changes `gh-issue-loop` in any way, prompts and comments included, raises the version once. Changes only to tests, CI or documentation keep it.
+- While the version is `0.x`, a new feature or a breaking change raises the minor number, and everything else raises the patch number.
+- Only the maintainer decides on `1.0.0`.
+- If `main` has reached the same number in the meantime, update the branch and raise the version again.
+
+CI fails a pull request that changes the script without a higher version than `main` has. It does not check which number went up.
 
 ## Bash 3.2
 

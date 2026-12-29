@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --version
-      - run: shellcheck gh-issue-loop tests/fakes/*
+      - run: shellcheck gh-issue-loop tests/check-version tests/fakes/*
 
   tests-ubuntu:
     name: Tests (Ubuntu)
@@ -52,11 +52,26 @@ jobs:
             /usr/local/bin/bash --version | grep -F "version 3.2."
             BASH_UNDER_TEST=/usr/local/bin/bash bats tests'
 
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge and its parents
+      # For a pull request, HEAD is the merge into the base branch, and HEAD^1 is
+      # the base. The condition is on the step, because on a push to main a
+      # skipped job would make CI ok fail.
+      - name: Check that a changed script has a higher version
+        if: github.event_name == 'pull_request'
+        run: tests/check-version HEAD^1
+
   # The one check to require on main. Add every new job to its needs.
   ci-ok:
     name: CI ok
     if: always() # a skipped job would count as passed
-    needs: [shellcheck, tests-ubuntu, tests-bash32]
+    needs: [shellcheck, tests-ubuntu, tests-bash32, version]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
