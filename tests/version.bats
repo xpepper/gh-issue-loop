@@ -87,3 +87,11 @@ check_change() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"there is no commit"* ]]
 }
+
+@test "the check does not depend on the current directory" {
+  check_change 'TOOL_VERSION="0.2.0"' 'TOOL_VERSION="0.2.0"'
+  mkdir sub
+  cd sub
+  run "$BATS_TEST_DIRNAME/check-version" HEAD^1
+  [ "$status" -eq 1 ]
+}
