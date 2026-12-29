@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Fails if HEAD changes gh-issue-loop without giving it a higher version than
+# the base commit has: tests/check-version <base-commit>
+set -euo pipefail
+
+fail() {
+  printf 'check-version: %s\nSee "Version" in AGENTS.md.\n' "$1" >&2
+  exit 1
+}
+
+# Prints the version that gh-issue-loop has in commit $1, or nothing.
+version_in() { git show "$1:gh-issue-loop" | sed -n 's/^TOOL_VERSION="\(.*\)"$/\1/p'; }
+
+[ $# -eq 1 ] || fail "usage: tests/check-version <base-commit>"
+
+# Without this, a missing base would look like a base that has no version.
+base="$(git rev-parse --verify --quiet "$1^{commit}")" || fail "there is no commit $1"
+
+if git diff --quiet "$base" HEAD -- ':/gh-issue-loop'; then
+  echo "gh-issue-loop has not changed"
+  exit 0
+fi
+
+new="$(version_in HEAD)"
+number='(0|[1-9][0-9]*)'
+[[ "$new" =~ ^$number\.$number\.$number$ ]] ||
+  fail "gh-issue-loop needs a line TOOL_VERSION=\"X.Y.Z\", but its version is \"$new\""
+
+old="$(version_in "$base")"
+if [ -z "$old" ]; then
+  echo "gh-issue-loop gets its first version, $new"
+  exit 0
+fi
+
+# jq compares arrays of numbers part by part, so 0.10.0 is higher than 0.9.0.
+jq -ne --arg old "$old" --arg new "$new" \
+  'def parts: split(".") | map(tonumber); ($new | parts) > ($old | parts)' >/dev/null ||
+  fail "gh-issue-loop has changed, so its version must be higher than $old, but it is $new"
+echo "gh-issue-loop goes from $old to $new"
