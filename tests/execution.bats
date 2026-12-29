@@ -35,6 +35,13 @@ pr create Issue 7" ]
   [[ "$(cat "$FAKE/posted-comment.md")" != *"$BATS_TEST_TMPDIR"* ]]
 }
 
+@test "the posted plan starts with the marker and names the version" {
+  run answer $'y\n'
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 1p "$FAKE/posted-comment.md")" = "<!-- gh-issue-loop:plan -->" ]
+  [ "$(sed -n 2p "$FAKE/posted-comment.md")" = "**Approved plan**, written with claude by $(tool --version)." ]
+}
+
 @test "the in-progress label is created if the repository lacks it" {
   labels ready-for-agent
   run answer $'y\n'
